@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Our Story ❤️</title>
+<style>
+body { margin:0; font-family:Arial, sans-serif; background:linear-gradient(135deg,#ff9a9e,#fad0c4); display:flex; justify-content:center; align-items:center; height:100vh; }
+.container { text-align:center; background:white; padding:30px; border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,0.2); width:360px; }
+button { padding:10px 15px; margin:6px; border:none; border-radius:10px; cursor:pointer; font-size:14px; transition:transform .2s, box-shadow .2s; }
+button:hover { transform:scale(1.08); box-shadow:0 6px 15px rgba(0,0,0,0.2);} 
+button:active { transform:scale(0.95);} 
+.choice { background:#ff6b81; color:white; }
+#progressContainer{width:100%;height:6px;background:#eee;border-radius:10px;margin-bottom:15px;overflow:hidden}
+#progressBar{height:100%;width:0%;background:#ff6b81;transition:width .4s}
+#gameArea{position:relative;width:100%;height:200px;margin-top:10px}
+.heart{position:absolute;font-size:24px;cursor:pointer}
+#bgHearts{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:0}
+.bgHeart{position:absolute;font-size:18px;opacity:.6;animation:floatUp linear infinite}
+.bgHeart.pink{color:#ff6b81}
+.bgHeart.light{color:#ff9ecb}
+@keyframes floatUp{0%{transform:translateY(100vh);opacity:0}20%{opacity:.7}100%{transform:translateY(-10vh);opacity:0}}
+</style>
+</head>
+<body>
+<div id="bgHearts"></div>
+<div class="container">
+<div id="progressContainer"><div id="progressBar"></div></div>
+<h2 id="text"></h2>
+<div id="choices"></div>
+</div>
+
+<audio id="bgMusic" loop>
+  <source src="audio/song1.mp3" type="audio/mpeg">
+</audio>
+
+<audio id="finalMusic" loop>
+  <source src="audio/song2.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+let bgMusicStarted=false;
+const bgMusic=document.getElementById('bgMusic');
+const finalMusic=document.getElementById('finalMusic');
+
+bgMusic.volume=0.3;
+finalMusic.volume=0;
+
+function startMusic(){
+  if(!bgMusicStarted){
+    bgMusic.play().catch(()=>{});
+    bgMusicStarted=true;
+  }
+}
+
+function playFinalMusic(){
+  try { bgMusic.pause(); } catch(e){}
+  finalMusic.play().catch(()=>{});
+
+  let vol = 0;
+  const fade = setInterval(()=>{
+    vol += 0.05;
+    if(vol >= 0.5){
+      finalMusic.volume = 0.5;
+      clearInterval(fade);
+    } else {
+      finalMusic.volume = vol;
+    }
+  }, 200);
+}
+
+const text=document.getElementById('text');
+const progressBar=document.getElementById('progressBar');
+const choices=document.getElementById('choices');
+
+let progress=0, heartsCaught=0, pathChosen="";
+let isFinal = false;
+
+function updateProgress(){ if(isFinal) return; progress+=2.5; if(progress>100)progress=100; progressBar.style.width=progress+'%'; }
+
+function typeText(el,txt,s=20){ el.innerHTML=''; let i=0; (function t(){ if(i<txt.length){ el.innerHTML+=txt[i++]; setTimeout(t,s);} })(); }
+
+function show(t,opts){ updateProgress(); typeText(text,t); choices.innerHTML=''; setTimeout(()=>{ opts.forEach(o=>{ const b=document.createElement('button'); b.innerText=o.text; b.className='choice'; b.onclick=()=>{ startMusic(); o.action(); }; choices.appendChild(b); }); }, Math.min(1200,t.length*20)); }
+
+function start(){ show("Hey... stay with me for a bit ❤️",[{text:"Okay",action:s1}]); }
+function s1(){ show("This isn’t just a game… it’s us",[{text:"Continue",action:s2}]); }
+function s2(){ show("Do you remember how we started?",[{text:"Yes",action:romanticPath},{text:"A little",action:neutralPath},{text:"Not really",action:softPath}]); }
+
+function romanticPath(){ pathChosen="romantic"; show("Then you know how special it was ❤️",[{text:"Yeah",action:s4}]); }
+function neutralPath(){ pathChosen="neutral"; show("I’ll remind you slowly",[{text:"Okay",action:s4}]); }
+function softPath(){ pathChosen="soft"; show("Let me rebuild it with you",[{text:"Alright",action:s4}]); }
+
+function s4(){ show("We became important… slowly",[{text:"Continue",action:s5}]); }
+function s5(){ show("But lately… I hurt you",[{text:"Yeah",action:s6}]); }
+function s6(){ show("I reacted instead of understanding",[{text:"…",action:s7}]); }
+function s7(){ chooseHeartCount(); }
+
+function chooseHeartCount(){ show("Before we continue… choose how many hearts you want to catch ❤️",[{text:"Pick 1-10",action:pickNumber},{text:"Surprise me 🎲",action:randomNumber}]); }
+
+let targetHearts = 5;
+
+function pickNumber(){
+  text.innerHTML = "Choose a number (1–10)";
+  choices.innerHTML = '';
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = 1; input.max = 10;
+  input.placeholder = 'Enter number';
+  input.style.padding = '10px';
+  input.style.margin = '10px';
+  const btn = document.createElement('button');
+  btn.innerText = 'Start ❤️';
+  btn.className = 'choice';
+  btn.onclick = ()=>{
+    let val = parseInt(input.value);
+    if(!val || val<1 || val>10) val = 5;
+    targetHearts = val;
+    startGame();
+  };
+  choices.appendChild(input);
+  choices.appendChild(btn);
+}
+
+function randomNumber(){ targetHearts = Math.floor(Math.random()*10)+1; startGame(); }
+
+function startGame(){
+  text.innerHTML=`Catch ${targetHearts} hearts ❤️`;
+  choices.innerHTML='<div id="gameArea"></div>';
+  const g=document.getElementById('gameArea');
+  heartsCaught=0;
+
+  function spawn(){
+    const h=document.createElement('div');
+    h.innerText='❤️';
+    h.className='heart';
+    h.style.left=Math.random()*80+'%';
+    h.style.top=Math.random()*80+'%';
+
+    h.onclick=()=>{
+      h.remove();
+      heartsCaught++;
+      if(heartsCaught>=targetHearts){
+        clearInterval(interval);
+        show("Each heart = a reason I love you ❤️",[{text:"Continue",action:s8}]);
+      }
+    };
+
+    g.appendChild(h);
+    setTimeout(()=>h.remove(),1500);
+  }
+
+  const interval=setInterval(()=>{
+    if(heartsCaught < targetHearts) spawn();
+    else clearInterval(interval);
+  },500);
+}
+
+function s8(){ show("I’m learning… to be better",[{text:"Good",action:s9}]); }
+function s9(){ show("Because you matter too much",[{text:"Continue",action:s10}]); }
+function s10(){ show("Will you choose me again? ❤️",[{text:"Yes ❤️",action:finalEnding},{text:"I need time",action:neutralEnding},{text:"Not sure…",action:confusedEnding}]); }
+
+function finalEnding(){ playFinalMusic(); isFinal = true; progressBar.style.width='100%'; if(pathChosen==='romantic'){ show("You chose us again ❤️\nI’ll do better, I promise.",[]);} else if(pathChosen==='soft'){ show("We’ll rebuild this slowly ❤️",[]);} else { show("Thank you for another chance ❤️",[]);} }
+function neutralEnding(){ playFinalMusic(); isFinal = true; progressBar.style.width='100%'; show("Take your time… I’ll wait ❤️",[]); }
+function confusedEnding(){ playFinalMusic(); isFinal = true; progressBar.style.width='100%'; show("That’s okay… I’ll prove it ❤️",[]); }
+
+function spawnBgHeart(){ const h=document.createElement('div'); h.className='bgHeart '+(Math.random()>0.5?'pink':'light'); h.innerText='❤️'; h.style.left=Math.random()*100+'%'; h.style.animationDuration=(4+Math.random()*4)+'s'; document.getElementById('bgHearts').appendChild(h); setTimeout(()=>h.remove(),8000);} 
+setInterval(spawnBgHeart,800);
+
+let secretClicks = 0;
+text.addEventListener('click', ()=>{
+  secretClicks++;
+  if(secretClicks === 5){ triggerSecret(); }
+});
+
+function triggerSecret(){
+  isFinal = true;
+  progressBar.style.width='100%';
+  show("You found something hidden… 🥺❤️ Just like how I found you in this world… And trust me, that’s the best thing that ever happened to me.",[{text:"❤️",action:secretFinal}]);
+}
+
+function secretFinal(){ playFinalMusic(); show("No matter what happens… I’m choosing you. Always.",[]); }
+
+start();
+</script>
+</body>
+</html>
